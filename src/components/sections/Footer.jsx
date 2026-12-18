@@ -1,33 +1,151 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
+import {
+  MONTH_NAMES,
+  WEEKDAY_LABELS,
+  formatLiveIST,
+  formatSelectedDate,
+  getISTParts,
+  getMonthGrid,
+  getTomorrowIST,
+  isISTDatePast,
+  parseSlotMinutes,
+} from "@/lib/istCalendar";
 
-export default function Footer() {
+const TIME_SLOTS = ["10:00 AM", "11:30 AM", "02:00 PM", "04:30 PM", "06:00 PM"];
+
+export default function Footer({ compact = false }) {
   const [step, setStep] = useState(1);
   const [selectedDate, setSelectedDate] = useState(null);
   const [selectedTime, setSelectedTime] = useState(null);
   const [isBooked, setIsBooked] = useState(false);
+  const [now, setNow] = useState(null);
+  const [viewMonthState, setViewMonthState] = useState(null);
 
-  // Hardcoded for July 2026 based on current context
-  const CURRENT_DATE = 14; 
-  const TIME_SLOTS = ["10:00 AM", "11:30 AM", "02:00 PM", "04:30 PM", "06:00 PM"];
+  useEffect(() => {
+    if (compact) return;
+    const updateNow = () => setNow(new Date());
+    const rafId = requestAnimationFrame(updateNow);
+    const interval = setInterval(updateNow, 1000);
+    return () => {
+      cancelAnimationFrame(rafId);
+      clearInterval(interval);
+    };
+  }, [compact]);
 
-  const handleDateSelect = (date) => {
-    if (date < CURRENT_DATE) return; // Prevent selecting past dates
-    setSelectedDate(date);
-    setTimeout(() => setStep(2), 300); // Auto-advance to time selection
+  if (compact) {
+    return (
+      <footer className="relative w-full bg-[#f97316] pt-12 overflow-hidden mt-0">
+        <div className="relative z-10 max-w-6xl mx-auto px-6 md:px-12 pb-12 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+          <div>
+            <p className="text-black/70 text-[10px] font-bold tracking-[0.3em] uppercase mb-1.5">
+              Portfolio
+            </p>
+            <p className="text-2xl md:text-3xl font-black text-black tracking-tight leading-none">
+              Nihar Padave
+            </p>
+            <p className="text-black/75 text-xs md:text-sm font-medium mt-1.5">
+              Full-Stack Developer &amp; UI/UX Architect · Mumbai, India
+            </p>
+          </div>
+
+          <nav
+            aria-label="Footer navigation"
+            className="flex flex-wrap items-center gap-5 text-xs font-bold tracking-[0.18em] uppercase text-black/80"
+          >
+            <Link href="/" className="hover:text-black transition-colors">
+              Home
+            </Link>
+            <Link href="/about" className="hover:text-black transition-colors">
+              About
+            </Link>
+            <Link href="/projects" className="hover:text-black transition-colors">
+              Projects
+            </Link>
+            <Link href="/experience" className="hover:text-black transition-colors">
+              Experience
+            </Link>
+          </nav>
+        </div>
+
+        {/* Bottom Credits Bar */}
+        <div className="relative w-full border-t border-black/10 pt-5 px-6 md:px-12 pb-6 z-10 flex flex-col md:flex-row items-center justify-between max-w-6xl mx-auto">
+          <div className="text-black/55 text-[10px] font-bold tracking-[0.2em] uppercase flex gap-4">
+            <a href="#" className="hover:text-black transition-colors">
+              Privacy Policy
+            </a>
+            <span>•</span>
+            <a href="#" className="hover:text-black transition-colors">
+              Terms of Service
+            </a>
+          </div>
+          <div className="text-black/55 text-[10px] font-bold tracking-[0.2em] uppercase mt-3 md:mt-0">
+            Made by <span className="text-black">Nihar Padave</span>
+          </div>
+        </div>
+
+        <div className="absolute bottom-[-8%] left-0 w-full overflow-hidden pointer-events-none select-none flex justify-center z-0">
+          <h2 className="text-[13vw] font-black text-black/10 whitespace-nowrap tracking-tighter leading-none">
+            NIHAR PADAVE
+          </h2>
+        </div>
+      </footer>
+    );
+  }
+
+  const istToday = getISTParts(now);
+  const viewYear = viewMonthState?.year ?? istToday?.year ?? null;
+  const viewMonth = viewMonthState?.month ?? istToday?.month ?? null;
+  const isViewingCurrentMonth = Boolean(
+    istToday && viewYear === istToday.year && viewMonth === istToday.month
+  );
+
+  const handlePrevMonth = () => {
+    if (!istToday || isViewingCurrentMonth || viewYear === null || viewMonth === null) return;
+    setViewMonthState(
+      viewMonth === 0
+        ? { year: viewYear - 1, month: 11 }
+        : { year: viewYear, month: viewMonth - 1 }
+    );
+  };
+
+  const handleNextMonth = () => {
+    if (viewYear === null || viewMonth === null) return;
+    setViewMonthState(
+      viewMonth === 11
+        ? { year: viewYear + 1, month: 0 }
+        : { year: viewYear, month: viewMonth + 1 }
+    );
+  };
+
+  const handleDateSelect = (day) => {
+    if (viewYear === null || viewMonth === null) return;
+    if (isISTDatePast(istToday, viewYear, viewMonth, day)) return;
+    setSelectedDate({ year: viewYear, month: viewMonth, day });
+    setSelectedTime(null);
+    setTimeout(() => setStep(2), 300);
+  };
+
+  const handleSelectTomorrow = () => {
+    const nextDate = getTomorrowIST(istToday);
+    if (!nextDate) return;
+    setViewMonthState({ year: nextDate.year, month: nextDate.month });
+    setSelectedDate(nextDate);
+    setSelectedTime(null);
+    setStep(2);
   };
 
   const handleTimeSelect = (time) => {
     setSelectedTime(time);
-    setTimeout(() => setStep(3), 300); // Auto-advance to details
+    setTimeout(() => setStep(3), 300);
   };
 
   const handleBookingSubmit = (e) => {
     e.preventDefault();
     setIsBooked(true);
-    // Here you would normally trigger your backend API
   };
 
   const resetBooking = () => {
@@ -36,6 +154,19 @@ export default function Footer() {
     setSelectedTime(null);
     setIsBooked(false);
   };
+
+  const isSelectedToday = Boolean(
+    selectedDate &&
+      istToday &&
+      selectedDate.year === istToday.year &&
+      selectedDate.month === istToday.month &&
+      selectedDate.day === istToday.day
+  );
+  const nowMinutesIST = istToday ? istToday.hour * 60 + istToday.minute : 0;
+  const allSlotsPassedToday =
+    isSelectedToday && TIME_SLOTS.every((slot) => parseSlotMinutes(slot) <= nowMinutesIST);
+
+  const { prevPaddingDays, monthDays, nextPaddingDays } = getMonthGrid(viewYear, viewMonth);
 
   return (
     <footer className="relative w-full bg-[#f97316] pt-24 overflow-hidden mt-0">
@@ -51,7 +182,7 @@ export default function Footer() {
             Schedule<br/>a Talk.
           </h2>
           <p className="text-black/80 font-medium text-sm md:text-base max-w-sm mb-10">
-            Pick a date and time that works for you. I'll confirm via email and we'll connect.
+            Pick a date and time that works for you. I&apos;ll confirm via email and we&apos;ll connect.
           </p>
 
           {/* Social Icons */}
@@ -81,47 +212,81 @@ export default function Footer() {
             
             {/* Interactive Tabs Header */}
             {!isBooked && (
-              <div className="flex items-center justify-center gap-1 mb-6 bg-slate-50 p-1.5 rounded-full border border-slate-100">
-                <button onClick={() => setStep(1)} className={`flex-1 py-1.5 rounded-full text-[10px] font-bold flex items-center justify-center gap-1.5 transition-colors ${step === 1 ? 'bg-white text-[#f97316] shadow-sm border border-slate-100' : 'text-slate-400 hover:text-slate-600'}`}>
-                  <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-                  DATE
-                </button>
-                <button onClick={() => selectedDate && setStep(2)} disabled={!selectedDate} className={`flex-1 py-1.5 rounded-full text-[10px] font-bold flex items-center justify-center gap-1.5 transition-colors ${step === 2 ? 'bg-white text-[#f97316] shadow-sm border border-slate-100' : 'text-slate-400 disabled:opacity-50 hover:text-slate-600'}`}>
-                  <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                  TIME
-                </button>
-                <button onClick={() => selectedTime && setStep(3)} disabled={!selectedTime} className={`flex-1 py-1.5 rounded-full text-[10px] font-bold flex items-center justify-center gap-1.5 transition-colors ${step === 3 ? 'bg-white text-[#f97316] shadow-sm border border-slate-100' : 'text-slate-400 disabled:opacity-50 hover:text-slate-600'}`}>
-                  <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
-                  DETAILS
-                </button>
-              </div>
+              <>
+                <div className="mb-3 flex items-center justify-center gap-1.5 text-[10px] font-semibold text-slate-500 tabular-nums">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <span>{formatLiveIST(now)}</span>
+                </div>
+                <div className="flex items-center justify-center gap-1 mb-5 bg-slate-50 p-1.5 rounded-full border border-slate-100">
+                  <button onClick={() => setStep(1)} className={`flex-1 py-1.5 rounded-full text-[10px] font-bold flex items-center justify-center gap-1.5 transition-colors ${step === 1 ? 'bg-white text-[#f97316] shadow-sm border border-slate-100' : 'text-slate-400 hover:text-slate-600'}`}>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                    DATE
+                  </button>
+                  <button onClick={() => selectedDate && setStep(2)} disabled={!selectedDate} className={`flex-1 py-1.5 rounded-full text-[10px] font-bold flex items-center justify-center gap-1.5 transition-colors ${step === 2 ? 'bg-white text-[#f97316] shadow-sm border border-slate-100' : 'text-slate-400 disabled:opacity-50 hover:text-slate-600'}`}>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                    TIME
+                  </button>
+                  <button onClick={() => selectedTime && setStep(3)} disabled={!selectedTime} className={`flex-1 py-1.5 rounded-full text-[10px] font-bold flex items-center justify-center gap-1.5 transition-colors ${step === 3 ? 'bg-white text-[#f97316] shadow-sm border border-slate-100' : 'text-slate-400 disabled:opacity-50 hover:text-slate-600'}`}>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                    DETAILS
+                  </button>
+                </div>
+              </>
             )}
 
             <AnimatePresence mode="wait">
               {/* STEP 1: DATE SELECTION */}
               {step === 1 && !isBooked && (
                 <motion.div key="step1" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }}>
-                  <div className="flex items-center justify-between mb-6 px-2">
-                    <h4 className="font-bold text-slate-900">July <span className="text-slate-400 font-medium">2026</span></h4>
-                    <div className="flex gap-4 text-slate-300">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-slate-800"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                  <div className="flex items-center justify-between mb-5 px-2">
+                    <h4 className="font-bold text-slate-900">
+                      {viewMonth !== null ? MONTH_NAMES[viewMonth] : "Loading"}{" "}
+                      <span className="text-slate-400 font-medium">{viewYear ?? ""}</span>
+                    </h4>
+                    <div className="flex gap-3">
+                      <button
+                        type="button"
+                        onClick={handlePrevMonth}
+                        disabled={!istToday || isViewingCurrentMonth}
+                        aria-label="Previous month"
+                        className="p-1 rounded-full text-slate-800 disabled:text-slate-300 disabled:cursor-not-allowed hover:bg-slate-100 transition-colors cursor-pointer"
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleNextMonth}
+                        disabled={viewMonth === null}
+                        aria-label="Next month"
+                        className="p-1 rounded-full text-slate-800 disabled:text-slate-300 disabled:cursor-not-allowed hover:bg-slate-100 transition-colors cursor-pointer"
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                      </button>
                     </div>
                   </div>
-                  <div className="grid grid-cols-7 gap-y-4 text-center text-xs">
-                    {['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'].map(day => (
+                  <div className="grid grid-cols-7 gap-y-3 text-center text-xs">
+                    {WEEKDAY_LABELS.map(day => (
                       <div key={day} className="text-slate-300 font-bold text-[8px] tracking-wider">{day}</div>
                     ))}
-                    {/* Padding for July 2026 */}
-                    <div className="text-slate-100">28</div><div className="text-slate-100">29</div><div className="text-slate-100">30</div>
+                    {prevPaddingDays.map((day) => (
+                      <div key={`prev-${day}`} className="text-slate-200 flex items-center justify-center w-8 h-8 mx-auto">
+                        {day}
+                      </div>
+                    ))}
                     
-                    {[...Array(31)].map((_, i) => {
-                      const date = i + 1;
-                      const isPast = date < CURRENT_DATE;
-                      const isSelected = selectedDate === date;
+                    {monthDays.map((date) => {
+                      const isPast = isISTDatePast(istToday, viewYear, viewMonth, date);
+                      const isToday = Boolean(isViewingCurrentMonth && istToday && date === istToday.day);
+                      const isSelected = Boolean(
+                        selectedDate &&
+                          selectedDate.year === viewYear &&
+                          selectedDate.month === viewMonth &&
+                          selectedDate.day === date
+                      );
                       
                       return (
                         <button 
+                          type="button"
                           key={date}
                           onClick={() => handleDateSelect(date)}
                           disabled={isPast}
@@ -132,12 +297,15 @@ export default function Footer() {
                           }`}
                         >
                           {date}
-                          {/* Dot for today's date */}
-                          {date === CURRENT_DATE && !isSelected && <div className="absolute bottom-1 w-1 h-1 bg-[#f97316] rounded-full"></div>}
+                          {isToday && !isSelected && <div className="absolute bottom-1 w-1 h-1 bg-[#f97316] rounded-full"></div>}
                         </button>
                       );
                     })}
-                    <div className="text-slate-100">1</div>
+                    {nextPaddingDays.map((day) => (
+                      <div key={`next-${day}`} className="text-slate-200 flex items-center justify-center w-8 h-8 mx-auto">
+                        {day}
+                      </div>
+                    ))}
                   </div>
                 </motion.div>
               )}
@@ -146,24 +314,47 @@ export default function Footer() {
               {step === 2 && !isBooked && (
                 <motion.div key="step2" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }}>
                   <div className="text-center mb-6">
-                    <h4 className="font-bold text-slate-900">July {selectedDate}, 2026</h4>
+                    <h4 className="font-bold text-slate-900">{formatSelectedDate(selectedDate)}</h4>
                     <p className="text-xs text-slate-400 mt-1">Select an available time slot (IST)</p>
                   </div>
-                  <div className="grid grid-cols-2 gap-3 mt-4">
-                    {TIME_SLOTS.map((time) => (
+                  {allSlotsPassedToday ? (
+                    <div className="flex flex-col items-center justify-center text-center py-6 px-3 rounded-2xl bg-orange-50/70 border border-orange-100">
+                      <p className="text-xs font-semibold text-slate-600 mb-3">
+                        All slots passed today — pick another date
+                      </p>
                       <button
-                        key={time}
-                        onClick={() => handleTimeSelect(time)}
-                        className={`py-3 rounded-xl text-sm font-bold border transition-all ${
-                          selectedTime === time 
-                            ? "bg-[#f97316] text-white border-[#f97316] shadow-md shadow-orange-500/30" 
-                            : "border-slate-200 text-slate-600 hover:border-[#f97316] hover:text-[#f97316]"
-                        }`}
+                        type="button"
+                        onClick={handleSelectTomorrow}
+                        className="px-4 py-2 rounded-full bg-[#f97316] text-white text-xs font-bold tracking-wider uppercase hover:bg-[#ea580c] transition-colors shadow-md shadow-orange-500/20 cursor-pointer"
                       >
-                        {time}
+                        Select Tomorrow
                       </button>
-                    ))}
-                  </div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-3 mt-4">
+                      {TIME_SLOTS.map((time) => {
+                        const isSlotPassed =
+                          isSelectedToday && parseSlotMinutes(time) <= nowMinutesIST;
+                        return (
+                          <button
+                            type="button"
+                            key={time}
+                            disabled={isSlotPassed}
+                            onClick={() => handleTimeSelect(time)}
+                            className={`py-3 rounded-xl text-sm font-bold border transition-all ${
+                              isSlotPassed
+                                ? "border-slate-100 text-slate-300 line-through cursor-not-allowed bg-slate-50"
+                                : selectedTime === time
+                                  ? "bg-[#f97316] text-white border-[#f97316] shadow-md shadow-orange-500/30"
+                                  : "border-slate-200 text-slate-600 hover:border-[#f97316] hover:text-[#f97316] cursor-pointer"
+                            }`}
+                          >
+                            {time}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </motion.div>
               )}
 
@@ -172,7 +363,7 @@ export default function Footer() {
                 <motion.div key="step3" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ duration: 0.2 }}>
                   <div className="mb-4 text-center">
                     <span className="inline-block px-3 py-1 bg-orange-50 text-[#f97316] rounded-full text-[10px] font-bold mb-2 border border-orange-100">
-                      July {selectedDate}, 2026 at {selectedTime}
+                      {formatSelectedDate(selectedDate)} at {selectedTime}
                     </span>
                   </div>
                   <form onSubmit={handleBookingSubmit} className="flex flex-col gap-3">
@@ -204,7 +395,7 @@ export default function Footer() {
                   <h4 className="text-xl font-black text-slate-900 mb-2">Request Sent!</h4>
                   <p className="text-sm text-slate-500 mb-8">
                     Looking forward to chatting on<br/>
-                    <span className="font-bold text-slate-800">July {selectedDate} at {selectedTime}</span>
+                    <span className="font-bold text-slate-800">{formatSelectedDate(selectedDate)} at {selectedTime}</span>
                   </p>
                   <button onClick={resetBooking} className="text-xs font-bold text-slate-400 hover:text-slate-800 transition-colors">
                     Book another time

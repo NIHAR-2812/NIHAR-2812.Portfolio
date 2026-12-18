@@ -3,6 +3,7 @@
 import { motion } from "framer-motion";
 import { ArrowDown } from "lucide-react"; 
 import { useState, useEffect } from "react";
+import { useCardStage } from "../HeroAboutCardStage";
 
 const LiveClock = () => {
   const [time, setTime] = useState("");
@@ -32,6 +33,8 @@ const LiveClock = () => {
 };
 
 export default function About() {
+  const stage = useCardStage();
+
   return (
     <section id="about" className="relative w-full max-w-7xl mx-auto px-6 py-24 md:py-32 scroll-mt-20">
       <div className="grid grid-cols-1 md:grid-cols-12 gap-12 md:gap-8">
@@ -46,23 +49,33 @@ export default function About() {
             Developer
           </motion.h2>
           
+          {/* Mobile & Tablet (< 1024px): keep static photo */}
           <motion.div 
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ delay: 0.2 }}
-            // Added 'group' for the hover effect, plus a subtle shadow and border
-            className="group relative w-full h-[500px] md:h-[600px] rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-800 shadow-2xl shadow-[#f97316]/5 border border-transparent dark:border-white/10"
+            className="lg:hidden group relative w-full h-[500px] md:h-[600px] rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-800 shadow-2xl shadow-[#f97316]/5 border border-transparent dark:border-white/10"
           >
             <img 
               src="/pfp.jpg" 
               alt="Nihar Padave" 
-              // Removed grayscale, added smooth scaling on hover
               className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
             />
-            {/* Subtle gradient to ground the image */}
             <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent pointer-events-none" />
           </motion.div>
+
+          {/* Desktop (>= 1024px): matching dock slot for the floating ID card */}
+          <div className="hidden lg:flex items-center justify-center w-full h-[600px]">
+            <div
+              ref={stage?.registerEndSlot}
+              className="relative w-full max-w-[400px] aspect-[320/460] rounded-2xl border border-dashed border-slate-300/80 dark:border-white/15 bg-slate-100/40 dark:bg-white/[0.02] flex items-center justify-center"
+            >
+              <span className="text-[10px] font-bold tracking-[0.25em] uppercase text-slate-400 dark:text-white/25 select-none">
+                ID Dock
+              </span>
+            </div>
+          </div>
         </div>
 
         <motion.div 
